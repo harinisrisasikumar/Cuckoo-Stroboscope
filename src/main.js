@@ -11,6 +11,11 @@
     throw new Error("Could not acquire 2D rendering context.");
   }
 
+  const CuckooGame = window.CuckooGame || {};
+  const environment = CuckooGame.AtticEnvironment
+    ? new CuckooGame.AtticEnvironment()
+    : null;
+
   const viewport = {
     width: 0,
     height: 0,
@@ -65,6 +70,10 @@
       state.frameCount = 0;
       state.fpsTimer = 0;
     }
+
+    if (environment) {
+      environment.update(dt);
+    }
   }
 
   /**
@@ -72,77 +81,15 @@
    */
   function render() {
     const { width, height, dpr } = viewport;
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    const minDim = Math.min(width, height);
 
     ctx.clearRect(0, 0, width, height);
 
-    // Subtle radial backdrop
-    const bgGrad = ctx.createRadialGradient(
-      cx,
-      cy,
-      minDim * 0.04,
-      cx,
-      cy,
-      Math.max(width, height) * 0.75
-    );
-    bgGrad.addColorStop(0, "#192033");
-    bgGrad.addColorStop(1, "#0d111a");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Responsive calibration grid
-    const gridStep = Math.max(32, Math.round(minDim / 14));
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = cx % gridStep; x < width; x += gridStep) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
+    if (environment) {
+      environment.render(ctx, width, height);
     }
-    for (let y = cy % gridStep; y < height; y += gridStep) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-
-    // Stroboscope test dial to verify responsive scaling & animation loop
-    const radius = minDim * 0.22;
-    const tickCount = 24;
-    const rotation = state.elapsed * 0.6;
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(rotation);
-
-    for (let i = 0; i < tickCount; i += 1) {
-      const angle = (i / tickCount) * Math.PI * 2;
-      const isMajor = i % 6 === 0;
-      const innerR = radius * (isMajor ? 0.78 : 0.86);
-      const outerR = radius;
-
-      ctx.strokeStyle = isMajor
-        ? "rgba(245, 196, 81, 0.85)"
-        : "rgba(148, 179, 255, 0.35)";
-      ctx.lineWidth = isMajor ? 2.5 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * innerR, Math.sin(angle) * innerR);
-      ctx.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
-      ctx.stroke();
-    }
-
-    ctx.restore();
-
-    // Center label
-    ctx.fillStyle = "rgba(235, 240, 250, 0.9)";
-    ctx.font = `600 ${Math.max(14, Math.round(minDim * 0.03))}px system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("CUCKOO STROBOSCOPE", cx, cy);
 
     // Subtle viewport diagnostics in bottom-left
-    ctx.fillStyle = "rgba(154, 166, 190, 0.7)";
+    ctx.fillStyle = "rgba(215, 200, 175, 0.55)";
     ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "bottom";
@@ -173,6 +120,11 @@
     observer.observe(canvas);
   }
   window.addEventListener("resize", resizeCanvas);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      state.lastTimestamp = 0;
+    }
+  });
 
   resizeCanvas();
   window.requestAnimationFrame(loop);
